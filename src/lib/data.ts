@@ -2,6 +2,8 @@
 // MEDICHAIN DEMO DATA & AUTH CREDENTIALS
 // =============================================
 
+export const API_BASE_URL = "http://localhost:5001";
+
 export const DEMO_CREDENTIALS = [
     {
         email: "patient@medichain.io",

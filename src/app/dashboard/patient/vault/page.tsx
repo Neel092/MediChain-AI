@@ -1,8 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { vaultRecords, VAULT_TAGS, type VaultTag } from "@/lib/data";
+import { useAuth } from "@/lib/auth-context";
+import { fetcher } from "@/lib/utils";
+import { VAULT_TAGS, type VaultTag } from "@/lib/data";
 import {
     FolderLock, Upload, Shield, Link, FileText, Image,
     Activity, Lock, Eye, MoreVertical, CheckCircle2,
@@ -59,26 +61,52 @@ function TagChip({ tag, onRemove, onClick, active }: {
 }
 
 export default function VaultPage() {
+    const { user } = useAuth();
+    const [records, setRecords] = useState<any[]>([]);
+    const [loading, setLoading] = useState(true);
     const [dragOver, setDragOver] = useState(false);
     const [search, setSearch] = useState("");
     const [uploading, setUploading] = useState(false);
     const [activeTags, setActiveTags] = useState<VaultTag[]>([]);
-    const [showTagPicker, setShowTagPicker] = useState<string | null>(null); // record id
+    const [showTagPicker, setShowTagPicker] = useState<string | null>(null);
 
-    // Local tag overrides (in real app this goes to DB)
     const [localTags, setLocalTags] = useState<Record<string, VaultTag[]>>({});
+
+    useEffect(() => {
+        const loadRecords = async () => {
+            if (!user) return;
+            try {
+                if (user.email === 'patient@medichain.io') {
+                    const demoRecords = await import("@/lib/data").then(m => m.vaultRecords);
+                    setRecords(demoRecords);
+                } else {
+                    try {
+                        const data = await fetcher<any[]>(`/api/records?userId=${user.id}`);
+                        setRecords(data);
+                    } catch (e) {
+                        setRecords([]);
+                    }
+                }
+            } catch (err) {
+                console.error("Failed to load vault records:", err);
+            } finally {
+                setLoading(false);
+            }
+        };
+        loadRecords();
+    }, [user]);
 
     const getRecordTags = (id: string, baseTags: VaultTag[]) =>
         localTags[id] ?? baseTags;
 
     function addTag(recId: string, tag: VaultTag) {
-        const cur = getRecordTags(recId, vaultRecords.find(r => r.id === recId)?.tags ?? []);
+        const cur = getRecordTags(recId, records.find(r => r.id === recId)?.tags ?? []);
         if (cur.includes(tag)) return;
         setLocalTags(prev => ({ ...prev, [recId]: [...cur, tag] }));
     }
 
     function removeTag(recId: string, tag: VaultTag) {
-        const cur = getRecordTags(recId, vaultRecords.find(r => r.id === recId)?.tags ?? []);
+        const cur = getRecordTags(recId, records.find(r => r.id === recId)?.tags ?? []);
         setLocalTags(prev => ({ ...prev, [recId]: cur.filter(t => t !== tag) }));
     }
 
@@ -88,8 +116,8 @@ export default function VaultPage() {
         );
     }
 
-    const filtered = vaultRecords.filter(r => {
-        const tags = getRecordTags(r.id, r.tags);
+    const filtered = records.filter(r => {
+        const tags = getRecordTags(r.id, r.tags || []);
         const matchSearch =
             r.name.toLowerCase().includes(search.toLowerCase()) ||
             r.type.toLowerCase().includes(search.toLowerCase()) ||
@@ -106,8 +134,16 @@ export default function VaultPage() {
 
     // All tags present across all records
     const allUsedTags = Array.from(new Set(
-        vaultRecords.flatMap(r => getRecordTags(r.id, r.tags))
+        records.flatMap(r => getRecordTags(r.id, r.tags || []))
     )) as VaultTag[];
+
+    if (loading) {
+        return (
+            <div className="flex items-center justify-center h-[60vh]">
+                <motion.div animate={{ rotate: 360 }} transition={{ duration: 1, repeat: Infinity, ease: "linear" }} className="w-8 h-8 border-2 border-teal-500 border-t-transparent rounded-full" />
+            </div>
+        );
+    }
 
     return (
         <motion.div variants={stagger} initial="hidden" animate="show" className="space-y-6 max-w-7xl mx-auto">
@@ -124,7 +160,7 @@ export default function VaultPage() {
                 <div className="flex items-center gap-3">
                     <div className="flex items-center gap-2 px-3 py-1.5 glass-card rounded-xl text-xs">
                         <Shield className="w-3.5 h-3.5 text-teal-400" />
-                        <span className="text-slate-400">{vaultRecords.filter(r => r.verified).length} Blockchain Verified</span>
+                        <span className="text-slate-400">{records.filter(r => r.verified).length} Blockchain Verified</span>
                     </div>
                     <button className="btn-primary flex items-center gap-2 text-sm py-2 px-4">
                         <Plus className="w-4 h-4" />Upload
@@ -135,8 +171,8 @@ export default function VaultPage() {
             {/* Stats */}
             <motion.div variants={itemAnim} className="grid grid-cols-3 gap-4">
                 {[
-                    { label: "Total Records", value: vaultRecords.length, icon: FileText, color: "text-teal-400", bg: "bg-teal-500/10" },
-                    { label: "IPFS Pinned", value: vaultRecords.filter(r => r.verified).length, icon: Link, color: "text-blue-400", bg: "bg-blue-500/10" },
+                    { label: "Total Records", value: records.length, icon: FileText, color: "text-teal-400", bg: "bg-teal-500/10" },
+                    { label: "IPFS Pinned", value: records.filter(r => r.verified).length, icon: Link, color: "text-blue-400", bg: "bg-blue-500/10" },
                     { label: "Shared With Doctors", value: "2", icon: Eye, color: "text-purple-400", bg: "bg-purple-500/10" },
                 ].map((s, i) => {
                     const Icon = s.icon; return (

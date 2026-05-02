@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { doctorPermissions, vaultRecords } from "@/lib/data";
+import { useAuth } from "@/lib/auth-context";
 import {
     Shield, UserCheck, UserX, Lock, Unlock,
     ChevronDown, ChevronUp, Plus, AlertTriangle,
@@ -16,7 +16,42 @@ const stagger = {
 const itemAnim = { hidden: { opacity: 0, y: 16 }, show: { opacity: 1, y: 0 } };
 
 export default function PermissionsPage() {
-    const [expanded, setExpanded] = useState<string | null>("D001");
+    const { user } = useAuth();
+    const [permissions, setPermissions] = useState<any[]>([]);
+    const [records, setRecords] = useState<any[]>([]);
+    const [expanded, setExpanded] = useState<string | null>(null);
+    const [loading, setLoading] = useState(true);
+
+    useEffect(() => {
+        const loadPermissions = async () => {
+            if (!user) return;
+            try {
+                if (user.email === 'patient@medichain.io') {
+                    const data = await import("@/lib/data");
+                    setPermissions(data.doctorPermissions);
+                    setRecords(data.vaultRecords);
+                    setExpanded("D001");
+                } else {
+                    // NEW USER: No permissions or records initially
+                    setPermissions([]);
+                    setRecords([]);
+                }
+            } catch (err) {
+                console.error("Failed to load permissions:", err);
+            } finally {
+                setLoading(false);
+            }
+        };
+        loadPermissions();
+    }, [user]);
+
+    if (loading) {
+        return (
+            <div className="flex items-center justify-center h-[60vh]">
+                <motion.div animate={{ rotate: 360 }} transition={{ duration: 1, repeat: Infinity, ease: "linear" }} className="w-8 h-8 border-2 border-teal-500 border-t-transparent rounded-full" />
+            </div>
+        );
+    }
 
     return (
         <motion.div variants={stagger} initial="hidden" animate="show" className="space-y-6 max-w-4xl mx-auto">
@@ -50,7 +85,7 @@ export default function PermissionsPage() {
 
             {/* Permission Cards */}
             <div className="space-y-3">
-                {doctorPermissions.map((dp) => (
+                {permissions.length > 0 ? permissions.map((dp) => (
                     <motion.div key={dp.doctorId} variants={itemAnim}>
                         <div
                             className="glass-card glass-card-hover p-4 rounded-2xl cursor-pointer"
@@ -62,7 +97,7 @@ export default function PermissionsPage() {
                                     dp.status === "Pending" ? "bg-slate-500/15 text-slate-400" :
                                         "bg-red-500/15 text-red-400"
                                     }`}>
-                                    {dp.doctorName.split(" ").map(n => n[0]).join("").replace("Dr.", "D")}
+                                    {dp.doctorName.split(" ").map((n: string) => n[0]).join("").replace("Dr.", "D")}
                                 </div>
 
                                 <div className="flex-1">
@@ -111,7 +146,7 @@ export default function PermissionsPage() {
                                     >
                                         <div className="separator mt-4 pt-4 space-y-3">
                                             <div className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Accessible Files</div>
-                                            {vaultRecords.map((rec) => {
+                                            {records.map((rec) => {
                                                 const hasAccess = dp.grantedFiles.includes(rec.id);
                                                 return (
                                                     <div key={rec.id} className="row-item flex items-center justify-between py-2 px-3">
@@ -166,7 +201,14 @@ export default function PermissionsPage() {
                             </AnimatePresence>
                         </div>
                     </motion.div>
-                ))}
+                )) : (
+                    <motion.div variants={itemAnim} className="text-center py-12 glass-card rounded-2xl border-dashed border-slate-200 dark:border-white/10">
+                        <div className="w-12 h-12 rounded-full bg-slate-100 dark:bg-white/5 flex items-center justify-center mx-auto mb-3">
+                            <Shield className="w-6 h-6 text-slate-400" />
+                        </div>
+                        <p className="text-sm text-slate-500">No permissions granted yet. Add a doctor to share your records.</p>
+                    </motion.div>
+                )}
             </div>
 
             {/* Audit Log */}

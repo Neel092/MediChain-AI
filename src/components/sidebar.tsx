@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import { useAuth } from "@/lib/auth-context";
 import { useTheme } from "@/components/theme-provider";
+import { fetcher } from "@/lib/utils";
 import {
     Activity, LayoutDashboard, FolderLock, Users,
     Shield, Bot, FileEdit, LogOut, Sun, Moon,
@@ -28,7 +29,7 @@ const doctorNav = [
 ];
 
 const bottomNav = [
-    { label: "Settings", icon: Settings, href: "#" },
+    { label: "Settings", icon: Settings, href: "/dashboard/settings" },
     { label: "Help & Support", icon: HelpCircle, href: "#" },
 ];
 
@@ -45,6 +46,22 @@ export default function Sidebar() {
     const handleNav = (href: string) => {
         if (href !== "#") router.push(href);
         setMobileOpen(false);
+    };
+
+    const handleSupport = async () => {
+        try {
+            await fetcher("/api/support/ticket", {
+                method: "POST",
+                body: JSON.stringify({
+                    userId: user?.id,
+                    subject: "Help Request",
+                    message: `User ${user?.name} requested support from the sidebar.`
+                })
+            });
+            alert("Support request sent! Our team will contact you soon.");
+        } catch (err) {
+            console.error("Support request failed:", err);
+        }
     };
 
     const SidebarContent = () => (
@@ -126,7 +143,11 @@ export default function Sidebar() {
                 {!collapsed && bottomNav.map((item) => {
                     const Icon = item.icon;
                     return (
-                        <button key={item.label} className="nav-link w-full">
+                        <button
+                            key={item.label}
+                            onClick={() => item.label === "Help & Support" ? handleSupport() : handleNav(item.href)}
+                            className="nav-link w-full"
+                        >
                             <Icon className="w-[17px] h-[17px]" strokeWidth={2} />
                             {item.label}
                         </button>

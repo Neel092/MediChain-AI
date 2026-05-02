@@ -1,35 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
+import { useAuth } from "@/lib/auth-context";
 import { Bot, Send, Sparkles, AlertCircle, CheckCircle2, Activity, Loader2, Heart } from "lucide-react";
 
 const commonSymptoms = [
     "Headache", "Chest pain", "Shortness of breath", "Fatigue",
     "Dizziness", "Nausea", "Joint pain", "Fever"
 ];
-
-const mockResponses: Record<string, string> = {
-    default: `Based on the symptoms you've described, here's my analysis:
-
-**Assessment:**
-Your symptoms suggest a possible tension headache combined with mild dehydration. Given your medical history (hypertension, Type 2 Diabetes), I recommend monitoring closely.
-
-**Key Observations:**
-• Headache + fatigue can be related to elevated blood pressure
-• Blood glucose fluctuations may contribute to these symptoms
-• Possible correlation with your Metformin timing
-
-**Immediate Recommendations:**
-1. Check your blood pressure — if >140/90, contact Dr. Sharma
-2. Ensure adequate hydration (8+ glasses of water today)
-3. Verify your morning Metformin was taken with food
-
-**When to Seek Urgent Care:**
-⚠️ If chest tightness or severe dizziness develops, seek immediate care.
-
-*This analysis is AI-generated for informational purposes. Always consult your physician for medical decisions.*`,
-};
 
 interface Message {
     role: "user" | "ai";
@@ -38,16 +17,47 @@ interface Message {
 }
 
 export default function AICompanionPage() {
+    const { user } = useAuth();
     const [input, setInput] = useState("");
     const [selectedSymptoms, setSelectedSymptoms] = useState<string[]>([]);
-    const [messages, setMessages] = useState<Message[]>([
-        {
-            role: "ai",
-            content: "Hello! I'm your AI Health Companion powered by Gemini 2.5 Pro. You can describe your symptoms, ask health questions, or tap the quick-select tags below. Remember, I complement — not replace — your doctor's advice.",
-            timestamp: "Just now",
-        },
-    ]);
+    const [messages, setMessages] = useState<Message[]>([]);
     const [loading, setLoading] = useState(false);
+
+    useEffect(() => {
+        if (user) {
+            setMessages([
+                {
+                    role: "ai",
+                    content: `Hello ${user.name}! I'm your AI Health Companion powered by Gemini 2.5 Pro. You can describe your symptoms, ask health questions, or tap the quick-select tags below. Remember, I complement — not replace — your doctor's advice.`,
+                    timestamp: "Just now",
+                },
+            ]);
+        }
+    }, [user]);
+
+    const mockResponses: Record<string, string> = {
+        default: `Based on the symptoms you've described, ${user?.name || "Patient"}, here's my analysis:
+
+**Assessment:**
+Your symptoms suggest a possible tension headache combined with mild dehydration. Given your health profile, I recommend monitoring closely.
+
+**Key Observations:**
+• Headache + fatigue can be related to stress or elevated blood pressure
+• Adequate hydration and rest are recommended
+• If symptoms persist, consult your primary physician
+
+**Immediate Recommendations:**
+1. Check your vitals — if blood pressure is elevated, contact your doctor
+2. Ensure adequate hydration (8+ glasses of water today)
+3. Monitor for any new or worsening symptoms
+
+**When to Seek Urgent Care:**
+⚠️ If chest tightness or severe dizziness develops, seek immediate care.
+
+*This analysis is AI-generated for informational purposes. Always consult your physician for medical decisions.*`,
+    };
+
+    // ... (rest of the component logic)
 
     const toggleSymptom = (s: string) => {
         setSelectedSymptoms((prev) =>

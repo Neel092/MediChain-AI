@@ -2,33 +2,66 @@
 
 import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
+import { useAuth } from "@/lib/auth-context";
 import {
     Flame, Trophy, Bell, BellOff, Check, Clock,
     TrendingUp, Shield, Pill, ChevronRight,
     Zap, Activity
 } from "lucide-react";
-import { streakData, todayDoses } from "@/lib/data";
+// Import streak store but handle data dynamically
 import { getStoredTaken, markDoseTaken, getNotificationsEnabled, setNotificationsEnabled } from "@/lib/streak-store";
 import HealthGrid from "@/components/health-grid";
 
+// ... (stagger and item animation constants stay the same)
 const stagger = {
     hidden: { opacity: 0 },
     show: { opacity: 1, transition: { staggerChildren: 0.06 } },
 };
 const item = { hidden: { opacity: 0, y: 18 }, show: { opacity: 1, y: 0 } };
 
-
-// ── Main Page ────────────────────────────────────────────────────────────────
 export default function HealthHubPage() {
+    const { user } = useAuth();
+    const [streakData, setStreakData] = useState<any>(null);
+    const [todayDoses, setTodayDoses] = useState<any[]>([]);
     const [taken, setTaken] = useState<string[]>([]);
     const [notifEnabled, setNotifEnabled] = useState(true);
     const [justMarked, setJustMarked] = useState<string | null>(null);
+    const [loading, setLoading] = useState(true);
 
     useEffect(() => {
-        const stored = getStoredTaken();
-        setTaken(stored.takenIds);
-        setNotifEnabled(getNotificationsEnabled());
-    }, []);
+        const loadStreakData = async () => {
+            if (!user) return;
+            try {
+                if (user.email === 'patient@medichain.io') {
+                    const data = await import("@/lib/data");
+                    setStreakData(data.streakData);
+                    setTodayDoses(data.todayDoses);
+                } else {
+                    // NEW USER: Initial zeroed stats
+                    setStreakData({
+                        currentStreak: 0,
+                        longestStreak: 0,
+                        totalPerfectDays: 0,
+                        complianceScore30d: 0,
+                        badges: [
+                            { id: "b1", label: "7 Day Streak", emoji: "🌱", days: 7, unlocked: false },
+                            { id: "b2", label: "30 Day Streak", emoji: "🌿", days: 30, unlocked: false },
+                            { id: "b3", label: "Perfect Month", emoji: "🏆", days: 31, unlocked: false },
+                        ]
+                    });
+                    setTodayDoses([]); // No doses scheduled yet for new users
+                }
+                const stored = getStoredTaken();
+                setTaken(stored.takenIds);
+                setNotifEnabled(getNotificationsEnabled());
+            } catch (err) {
+                console.error("Failed to load streak data:", err);
+            } finally {
+                setLoading(false);
+            }
+        };
+        loadStreakData();
+    }, [user]);
 
     function handleMark(doseId: string) {
         const updated = markDoseTaken(doseId);
@@ -44,7 +77,15 @@ export default function HealthHubPage() {
     }
 
     const totalTakenToday = todayDoses.filter(d => d.taken || taken.includes(d.id)).length;
-    const allTakenToday = totalTakenToday === todayDoses.length;
+    const allTakenToday = todayDoses.length > 0 && totalTakenToday === todayDoses.length;
+
+    if (loading || !streakData) {
+        return (
+            <div className="flex items-center justify-center h-[60vh]">
+                <motion.div animate={{ rotate: 360 }} transition={{ duration: 1, repeat: Infinity, ease: "linear" }} className="w-8 h-8 border-2 border-teal-500 border-t-transparent rounded-full" />
+            </div>
+        );
+    }
 
     return (
         <motion.div variants={stagger} initial="hidden" animate="show" className="space-y-5 max-w-5xl mx-auto">

@@ -22,13 +22,17 @@ const DEMO = [
 ];
 
 export default function LoginPage() {
+  const [mode, setMode] = useState<"login" | "register">("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [name, setName] = useState("");
+  const [role, setRole] = useState<"patient" | "doctor">("patient");
+  const [specialty, setSpecialty] = useState("");
   const [showPass, setShowPass] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [activeFeature, setActiveFeature] = useState(0);
-  const { login, user } = useAuth();
+  const { login, register, user } = useAuth();
   const router = useRouter();
 
   useEffect(() => { if (user) router.replace(`/dashboard/${user.role}`); }, [user, router]);
@@ -41,9 +45,25 @@ export default function LoginPage() {
     e.preventDefault();
     setError("");
     setLoading(true);
-    await new Promise((r) => setTimeout(r, 900));
-    const ok = login(email, password);
-    if (!ok) { setError("Invalid credentials. Use demo credentials below."); setLoading(false); }
+
+    try {
+      if (mode === "login") {
+        const ok = await login(email, password);
+        if (!ok) {
+          setError("Invalid credentials. Use demo credentials below.");
+          setLoading(false);
+        }
+      } else {
+        const ok = await register({ email, password, name, role, specialty });
+        if (!ok) {
+          setError("Registration failed. Email might already be in use.");
+          setLoading(false);
+        }
+      }
+    } catch (err: any) {
+      setError(err.message || "An unexpected error occurred");
+      setLoading(false);
+    }
   };
 
   const fillDemo = (idx: number) => { setEmail(DEMO[idx].email); setPassword(DEMO[idx].pass); setError(""); };
@@ -178,11 +198,58 @@ export default function LoginPage() {
           {/* Form Card */}
           <div className="glass-card p-7 space-y-5" style={{ borderColor: "rgba(255,255,255,0.08)" }}>
             <div>
-              <h2 className="text-[22px] font-bold dark:text-white text-slate-900 tracking-tight">Welcome back</h2>
-              <p className="text-slate-500 text-[13px] mt-1">Sign in to your secure health portal</p>
+              <h2 className="text-[22px] font-bold dark:text-white text-slate-900 tracking-tight">
+                {mode === "login" ? "Welcome back" : "Create account"}
+              </h2>
+              <p className="text-slate-500 text-[13px] mt-1">
+                {mode === "login" ? "Sign in to your secure health portal" : "Join the decentralized health network"}
+              </p>
             </div>
 
             <form onSubmit={handleSubmit} className="space-y-4">
+              {mode === "register" && (
+                <>
+                  <div className="space-y-1.5">
+                    <label className="section-label">Full Name</label>
+                    <input
+                      type="text"
+                      className="glass-input"
+                      placeholder="Om Mali"
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      required
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="section-label">Role</label>
+                    <select
+                      className="glass-input"
+                      value={role}
+                      onChange={(e) => setRole(e.target.value as "patient" | "doctor")}
+                      required
+                    >
+                      <option value="patient">Patient</option>
+                      <option value="doctor">Doctor</option>
+                    </select>
+                  </div>
+
+                  {role === "doctor" && (
+                    <div className="space-y-1.5">
+                      <label className="section-label">Specialty</label>
+                      <input
+                        type="text"
+                        className="glass-input"
+                        placeholder="Cardiologist"
+                        value={specialty}
+                        onChange={(e) => setSpecialty(e.target.value)}
+                        required
+                      />
+                    </div>
+                  )}
+                </>
+              )}
+
               <div className="space-y-1.5">
                 <label className="section-label">Email</label>
                 <input
@@ -242,16 +309,25 @@ export default function LoginPage() {
                       transition={{ duration: 1, repeat: Infinity, ease: "linear" }}
                       className="w-4 h-4 border-2 border-white/25 border-t-white rounded-full"
                     />
-                    Authenticating...
+                    {mode === "login" ? "Authenticating..." : "Creating Account..."}
                   </>
                 ) : (
                   <>
-                    <Lock className="w-3.5 h-3.5" />
-                    Secure Sign In
-                    <ArrowRight className="w-3.5 h-3.5" />
+                    {mode === "login" ? <Lock className="w-3.5 h-3.5" /> : <Shield className="w-3.5 h-3.5" />}
+                    {mode === "login" ? "Secure Sign In" : "Register Now"}
                   </>
                 )}
               </button>
+
+              <div className="text-center mt-4">
+                <button
+                  type="button"
+                  onClick={() => setMode(mode === "login" ? "register" : "login")}
+                  className="text-[12px] text-slate-500 hover:text-teal-400 transition-colors"
+                >
+                  {mode === "login" ? "Don't have an account? Register" : "Already have an account? Sign In"}
+                </button>
+              </div>
             </form>
 
             {/* Divider */}

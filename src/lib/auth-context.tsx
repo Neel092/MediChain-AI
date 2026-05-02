@@ -1,18 +1,21 @@
 "use client";
 
 import React, { createContext, useContext, useState, useEffect } from "react";
-import { DEMO_CREDENTIALS, type User, type UserRole } from "@/lib/data";
+import { type User, type UserRole } from "@/lib/data";
+import { fetcher } from "./utils";
 
 interface AuthContextType {
     user: User | null;
-    login: (email: string, password: string) => boolean;
+    login: (email: string, password: string) => Promise<boolean>;
+    register: (data: Partial<User>) => Promise<boolean>;
     logout: () => void;
     isLoading: boolean;
 }
 
 const AuthContext = createContext<AuthContextType>({
     user: null,
-    login: () => false,
+    login: async () => false,
+    register: async () => false,
     logout: () => { },
     isLoading: true,
 });
@@ -31,16 +34,42 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setIsLoading(false);
     }, []);
 
-    const login = (email: string, password: string): boolean => {
-        const match = DEMO_CREDENTIALS.find(
-            (c) => c.email === email && c.password === password
-        );
-        if (match) {
-            setUser(match as User);
-            localStorage.setItem("medichain_user", JSON.stringify(match));
-            return true;
+    const login = async (email: string, password: string): Promise<boolean> => {
+        try {
+            const userData = await fetcher<User>("/api/auth/login", {
+                method: "POST",
+                body: JSON.stringify({ email, password }),
+            });
+
+            if (userData) {
+                setUser(userData);
+                localStorage.setItem("medichain_user", JSON.stringify(userData));
+                return true;
+            }
+            return false;
+        } catch (error) {
+            console.error("Login failed:", error);
+            return false;
         }
-        return false;
+    };
+
+    const register = async (data: Partial<User>): Promise<boolean> => {
+        try {
+            const userData = await fetcher<User>("/api/auth/register", {
+                method: "POST",
+                body: JSON.stringify(data),
+            });
+
+            if (userData) {
+                setUser(userData);
+                localStorage.setItem("medichain_user", JSON.stringify(userData));
+                return true;
+            }
+            return false;
+        } catch (error) {
+            console.error("Registration failed:", error);
+            return false;
+        }
     };
 
     const logout = () => {
@@ -49,7 +78,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
 
     return (
-        <AuthContext.Provider value={{ user, login, logout, isLoading }}>
+        <AuthContext.Provider value={{ user, login, register, logout, isLoading }}>
             {children}
         </AuthContext.Provider>
     );

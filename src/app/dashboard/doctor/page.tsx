@@ -1,7 +1,8 @@
 "use client";
 
+import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
-import { doctorProfile, patientList, prescriptions, aiInsights } from "@/lib/data";
+import { useAuth } from "@/lib/auth-context";
 import {
     Stethoscope, Users, FileEdit, AlertTriangle, Activity,
     Calendar, TrendingUp, Brain, Clock, ArrowRight, Star
@@ -9,13 +10,71 @@ import {
 
 const stagger = {
     hidden: { opacity: 0 },
-    show: { opacity: 1, transition: { staggerChildren: 0.08 } },
+    show: {
+        opacity: 1,
+        transition: {
+            staggerChildren: 0.05
+        }
+    }
 };
-const item = { hidden: { opacity: 0, y: 20 }, show: { opacity: 1, y: 0 } };
+
+const item = {
+    hidden: { opacity: 0, y: 15 },
+    show: { opacity: 1, y: 0, transition: { duration: 0.4, ease: [0.21, 0.47, 0.32, 0.98] } }
+};
 
 export default function DoctorDashboard() {
-    const criticalPatients = patientList.filter((p) => p.riskLevel === "High");
-    const todayPatients = patientList.slice(0, 4);
+    const { user } = useAuth();
+    const [stats, setStats] = useState<any>(null);
+    const [patients, setPatients] = useState<any[]>([]);
+    const [rx, setPrescriptions] = useState<any[]>([]);
+    const [alerts, setAlerts] = useState<any[]>([]);
+    const [loading, setLoading] = useState(true);
+
+    useEffect(() => {
+        const loadDoctorData = async () => {
+            if (!user) return;
+            try {
+                if (user.email === 'doctor@medichain.io') {
+                    const data = await import("@/lib/data");
+                    setStats(data.doctorProfile);
+                    setPatients(data.patientList);
+                    setPrescriptions(data.prescriptions);
+                    setAlerts(data.aiInsights);
+                } else {
+                    // NEW DOCTOR: Zeroed stats
+                    setStats({
+                        name: user.name,
+                        specialty: user.specialty || "General Physician",
+                        hospital: "MediChain Network",
+                        experience: "0 years",
+                        rating: 5.0,
+                        license: "Pending",
+                        patientsToday: 0
+                    });
+                    setPatients([]);
+                    setPrescriptions([]);
+                    setAlerts([]);
+                }
+            } catch (err) {
+                console.error("Failed to load doctor dashboard:", err);
+            } finally {
+                setLoading(false);
+            }
+        };
+        loadDoctorData();
+    }, [user]);
+
+    if (loading || !stats) {
+        return (
+            <div className="flex items-center justify-center h-[60vh]">
+                <motion.div animate={{ rotate: 360 }} transition={{ duration: 1, repeat: Infinity, ease: "linear" }} className="w-8 h-8 border-2 border-blue-500 border-t-transparent rounded-full" />
+            </div>
+        );
+    }
+
+    const criticalPatients = patients.filter((p) => p.riskLevel === "High");
+    const todayPatients = patients.slice(0, 4);
 
     return (
         <motion.div variants={stagger} initial="hidden" animate="show" className="space-y-5 max-w-7xl mx-auto">
@@ -26,22 +85,22 @@ export default function DoctorDashboard() {
                     <div>
                         <div className="section-label mb-1">Clinical dashboard</div>
                         <h2 className="text-[20px] font-bold dark:text-white text-slate-900 tracking-tight">
-                            {doctorProfile.name}
+                            {stats.name}
                         </h2>
                         <p className="text-[13px] text-slate-500 mt-1">
-                            {doctorProfile.specialty} · {doctorProfile.hospital} · {doctorProfile.experience} experience
+                            {stats.specialty} · {stats.hospital} · {stats.experience} experience
                         </p>
                         <div className="flex items-center gap-1.5 mt-2">
                             {[...Array(5)].map((_, i) => (
-                                <Star key={i} className={`w-3 h-3 ${i < Math.floor(doctorProfile.rating) ? "text-amber-400 fill-amber-400" : "text-slate-700"}`} />
+                                <Star key={i} className={`w-3 h-3 ${i < Math.floor(stats.rating) ? "text-amber-400 fill-amber-400" : "text-slate-700"}`} />
                             ))}
-                            <span className="text-[11px] text-slate-500 ml-1">{doctorProfile.rating} · License {doctorProfile.license}</span>
+                            <span className="text-[11px] text-slate-500 ml-1">{stats.rating} · License {stats.license}</span>
                         </div>
                     </div>
                     <div className="hidden sm:flex flex-col items-end gap-2">
-                        <div className="text-[28px] font-black text-blue-400 tracking-tight">{doctorProfile.patientsToday}</div>
+                        <div className="text-[28px] font-black text-blue-400 tracking-tight">{stats.patientsToday}</div>
                         <div className="text-[11px] text-slate-500">Patients today</div>
-                        <span className="badge badge-active text-[10px]">3 upcoming</span>
+                        <span className="badge badge-active text-[10px]">{stats.patientsToday > 0 ? "Upcoming" : "No appointments"}</span>
                     </div>
                 </div>
             </motion.div>
@@ -49,10 +108,10 @@ export default function DoctorDashboard() {
             {/* Stats */}
             <motion.div variants={item} className="grid grid-cols-2 md:grid-cols-4 gap-3">
                 {[
-                    { label: "Total Patients", value: patientList.length, icon: Users, color: "text-blue-400", bg: "bg-blue-400/10", border: "border-blue-400/20", accent: "#60a5fa" },
+                    { label: "Total Patients", value: patients.length, icon: Users, color: "text-blue-400", bg: "bg-blue-400/10", border: "border-blue-400/20", accent: "#60a5fa" },
                     { label: "Critical Cases", value: criticalPatients.length, icon: AlertTriangle, color: "text-red-400", bg: "bg-red-400/10", border: "border-red-400/20", accent: "#f87171" },
-                    { label: "Active Rx", value: prescriptions.length, icon: FileEdit, color: "text-teal-400", bg: "bg-teal-400/10", border: "border-teal-400/20", accent: "#2dd4bf" },
-                    { label: "AI Alerts", value: aiInsights.filter(a => a.severity === "high").length, icon: Brain, color: "text-purple-400", bg: "bg-purple-400/10", border: "border-purple-400/20", accent: "#c084fc" },
+                    { label: "Active Rx", value: rx.length, icon: FileEdit, color: "text-teal-400", bg: "bg-teal-400/10", border: "border-teal-400/20", accent: "#2dd4bf" },
+                    { label: "AI Alerts", value: alerts.filter(a => a.severity === "high").length, icon: Brain, color: "text-purple-400", bg: "bg-purple-400/10", border: "border-purple-400/20", accent: "#c084fc" },
                 ].map((s, i) => {
                     const Icon = s.icon;
                     return (
